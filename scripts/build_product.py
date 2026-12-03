@@ -3,14 +3,16 @@
 
 The main site positions Scott as a growth design leader. /product/ is the same
 site with product-management positioning, for sharing alongside the strategy CV.
-It is generated from the already-built pages, so run this last:
+It is generated from the built pages as last committed (git HEAD), so uncommitted
+drafts never leak into it. Commit the main site first, then run this last:
 
     python3 scripts/build_work.py
     python3 scripts/build_agent.py
     python3 scripts/build_product.py
 
 What it does:
-  - copies index.html and the visible case studies into product/
+  - copies index.html and the case studies in PRODUCT_SLUGS into product/, with
+    their own work grid (product/work.json) and next-project links
   - swaps the positioning copy listed below (every swap must match, or the build
     fails, so a copy edit on the main site can't silently leave this one stale)
   - keeps every internal link inside /product/ and points assets at the root
@@ -20,9 +22,12 @@ What it does:
 
 Never edit files in product/ by hand. Edit the swaps here and rebuild.
 """
+import csv
+import io
 import json
 import re
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -83,6 +88,9 @@ SKILLS = {
     "Systems thinking": "Systems thinking",
 }
 
+# Case studies on /product/, in grid order. These need not match the main site's grid.
+PRODUCT_SLUGS = ["sendsight", "mercury-focused-funding", "mercury-viral-upsell", "h1-browser-extension"]
+
 CASE_SWAPS = {
     "sendsight": [("Design, front end,", "Product, design, front end,")],
     "mercury-focused-funding": [
@@ -90,7 +98,13 @@ CASE_SWAPS = {
         ("the kind of friction growth designers usually avoid", "the kind of friction growth teams usually avoid"),
     ],
     "mercury-viral-upsell": [("Lead Growth Designer,", "Product and Design Lead,")],
-    # The PM on this team was Mystery's co-founder; Scott was acting PM on the project.
+    "h1-browser-extension": [
+        ("I led the design for H1's exploratory browser extension",
+         "I led product and design for H1's exploratory browser extension"),
+        ("Head of Product Design<br/>PM (interim)", "PM (interim) and<br/>Head of Product Design"),
+    ],
+    # Not on /product/ now. Kept so it can be swapped back in: the PM on this team was
+    # Mystery's co-founder; Scott was acting PM on the project.
     "mystery-onboarding": [
         ("Lead Product Designer", "Acting PM and Design Lead"),
         ("1 x PM<br/>2 x engineers", "1 x Co-founder<br/>2 x engineers"),
@@ -102,6 +116,9 @@ AGENT_VIEW_RE = re.compile(r"\s*<!-- agent-view -->.*?<!-- /agent-view -->", re.
 SCHEMA_RE = re.compile(r'\s*<script type="application/ld\+json" id="person-schema">.*?</script>', re.S)
 CONTENT_LINK_RE = re.compile(
     r'\s*<a\b[^>]*\bhref="(?:\.\./\.\./)?content\.html"[^>]*>.*?</a>', re.S)
+NEXT_LINK_RE = re.compile(
+    r'(<a class="text-style-link is-next-project-link w-inline-block" href=")[^"]*'
+    r'(">\s*<h3 class="heading-xlarge"[^>]*>)[^<]*(</h3>)')
 ASSET_DIRS = "css|js|images|documents"
 SITE = "https://scottchristensen.design"
 
@@ -127,6 +144,24 @@ def ask_ai_prompt(slugs) -> str:
         "Stick to what those sources say. If you can't open them, tell me rather than guessing.",
     ]
     return "\n".join(lines)
+
+
+def read_committed(path: str) -> str:
+    """A file as of git HEAD, so the build ignores uncommitted drafts."""
+    try:
+        return subprocess.run(["git", "show", f"HEAD:{path}"], cwd=ROOT, check=True,
+                              capture_output=True).stdout.decode("utf-8")
+    except subprocess.CalledProcessError as e:
+        sys.exit(f"build_product: {path} is not committed:\n  {e.stderr.decode().strip()}")
+
+
+def grid_entries(slugs):
+    rows = {r["Slug"]: r for r in csv.DictReader(io.StringIO(read_committed("data/work.csv")))}
+    missing = [s for s in slugs if s not in rows]
+    if missing:
+        sys.exit(f"build_product: {missing} not in data/work.csv")
+    return [{"slug": s, "title": rows[s]["Grid title"], "subtitle": rows[s]["Grid description"],
+             "image": rows[s]["Grid Image"]} for s in slugs]
 
 
 def swap(html: str, pairs, page: str) -> str:
@@ -166,7 +201,7 @@ def fix_paths(html: str) -> str:
 
 def build_home(slugs) -> str:
     page = "index.html"
-    html = (ROOT / page).read_text(encoding="utf-8")
+    html = read_committed(page)
     html = common(html, page)
     html = strip(html, SCHEMA_RE, page, "the Person schema")
     html = swap(html, HOME_SWAPS, page)
@@ -183,23 +218,29 @@ def build_home(slugs) -> str:
     if n != len(SKILLS):
         sys.exit(f"build_product: expected {len(SKILLS)} skills on the homepage, found {n}")
 
-    # js/work.js reads this to link the work grid inside /product/.
+    # js/work.js reads these to load this site's grid and link it inside /product/.
     html = swap(html, [('<script src="js/work.js"></script>',
-                        f'<script>window.SITE_BASE = "{BASE}";</script>\n<script src="js/work.js"></script>')], page)
+                        f'<script>window.SITE_BASE = "{BASE}"; window.WORK_DATA_URL = "{BASE}/work.json";</script>\n'
+                        '<script src="js/work.js"></script>')], page)
     return fix_paths(html)
 
 
-def build_case(slug: str) -> str:
+def build_case(slug: str, nxt: dict) -> str:
     page = f"work/{slug}/index.html"
-    html = (ROOT / page).read_text(encoding="utf-8")
+    html = read_committed(page)
     html = common(html, page)
     html = swap(html, CASE_SWAPS[slug] + [FOOTER], page)
+    # Next-project link follows the /product/ grid order, wrapping back to the start.
+    html, n = NEXT_LINK_RE.subn(lambda m: f'{m.group(1)}{BASE}/work/{nxt["slug"]}/{m.group(2)}'
+                                          f'{nxt["title"]}{m.group(3)}', html)
+    if n != 1:
+        sys.exit(f"build_product: expected one next-project link in {page}, found {n}")
     return fix_paths(html)
 
 
 def main():
-    grid = json.loads((ROOT / "data" / "work.json").read_text(encoding="utf-8"))
-    slugs = [p["slug"] for p in grid["featured"] + grid["grid"]]
+    slugs = PRODUCT_SLUGS
+    entries = grid_entries(slugs)
     missing = [s for s in slugs if s not in CASE_SWAPS]
     if missing:
         sys.exit(f"build_product: no CASE_SWAPS entry for {missing}; add one (it can be empty)")
@@ -208,11 +249,12 @@ def main():
         shutil.rmtree(OUT)
     OUT.mkdir()
     (OUT / "index.html").write_text(build_home(slugs), encoding="utf-8")
-    print("  wrote product/index.html")
-    for slug in slugs:
+    (OUT / "work.json").write_text(json.dumps({"featured": [], "grid": entries}, indent=2), encoding="utf-8")
+    print("  wrote product/index.html and product/work.json")
+    for i, slug in enumerate(slugs):
         d = OUT / "work" / slug
         d.mkdir(parents=True)
-        (d / "index.html").write_text(build_case(slug), encoding="utf-8")
+        (d / "index.html").write_text(build_case(slug, entries[(i + 1) % len(entries)]), encoding="utf-8")
         print(f"  wrote product/work/{slug}/index.html")
 
     if CV_SOURCE.exists():

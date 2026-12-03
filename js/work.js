@@ -30,7 +30,7 @@
     projects.forEach((p) => listEl.appendChild(renderItem(p, isFeatured)));
   }
 
-  fetch("/data/work.json")
+  fetch(window.WORK_DATA_URL || "/data/work.json")
     .then((r) => r.json())
     .then((data) => {
       const wrappers = document.querySelectorAll("#work .work-collection_wrapper");
