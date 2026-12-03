@@ -72,6 +72,7 @@ HOME_SWAPS = [
      '<h3 class="text-weight-regular">Product and Design Lead, Growth</h3>'),
     ('<h3 class="text-weight-regular">Founding Designer</h3>',
      '<h3 class="text-weight-regular">Product Manager</h3>'),
+    ("<h3>Egencia, an Expedia Co.</h3>", "<h3>Expedia</h3>"),
     ('<h3 class="text-weight-regular">Lead Designer / Design Manager</h3>',
      '<h3 class="text-weight-regular">Product Design Lead and Manager, Growth</h3>'),
     ('<h3 class="text-weight-regular">Product Designer / Sr. Designer</h3>',
