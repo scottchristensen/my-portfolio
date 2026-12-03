@@ -21,7 +21,8 @@
     "Stick to what those sources say. If you can't open them, tell me rather than guessing."
   ].join("\n");
 
-  var q = encodeURIComponent(PROMPT);
+  // The /product/ copy of the site sets its own prompt (see scripts/build_product.py).
+  var q = encodeURIComponent(window.ASK_AI_PROMPT || PROMPT);
   var URLS = {
     chatgpt: "https://chatgpt.com/?q=" + q,
     claude: "https://claude.ai/new?q=" + q,

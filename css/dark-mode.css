@@ -65,10 +65,6 @@
   background-color: #1c2718 !important;
 }
 
-/* The "Footer-2.png" decorative illustration above the footer is a baked-in
-   pastel scene that clashes with the dark surface. Hide it in dark mode. */
-.theme-dark .about-image-wrapper { display: none; }
-
 /* Link underlines on dark need real contrast — the inherited light-mode
    shade was #00000030 / #ffffff14 which barely reads. Use a strong dim
    underline (--dark-grey, ~65% white) and flip to full --black on hover. */

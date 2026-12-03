@@ -18,3 +18,9 @@ images/work/sendsight__placeholder__*
 # Scratch screenshots at repo root
 /opt-*.png
 /side.png
+
+# Interview prep: outline, talk track, brand drafts (public repo, keep out)
+deck/
+
+# Job application materials (public repo, keep out)
+applications/

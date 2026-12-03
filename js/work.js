@@ -1,13 +1,16 @@
 (function () {
+  // Set by the /product/ copy of the site so its work grid links stay inside it.
+  const base = window.SITE_BASE || "";
+
   function renderItem(project, isFeatured) {
     const subtitleClass = isFeatured ? "heading-small text-weight-regular" : "heading-xsmall text-weight-light";
     const item = document.createElement("div");
     item.setAttribute("role", "listitem");
     item.className = "work-collection-item w-dyn-item";
     item.innerHTML = `
-      <a href="/work/${project.slug}" class="project-thumbnail-link w-inline-block">
+      <a href="${base}/work/${project.slug}" class="project-thumbnail-link w-inline-block">
         <div class="project-thumbnail-image-wrapper">
-          <img src="${project.image}" loading="lazy" alt="${project.title}" width="1331" height="839" class="project-thumbnail-image">
+          <img src="/${project.image}" loading="lazy" alt="${project.title}" width="1331" height="839" class="project-thumbnail-image">
         </div>
         <div class="project-title-div">
           <h3 class="heading-small">${project.title}</h3>
